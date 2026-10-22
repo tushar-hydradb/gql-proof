@@ -16,7 +16,7 @@ and `tools/inventory/violations.py` read them as they are
 - `typed-2vars-hydradb-claim.jsonl`: types under scope, 2 variables, extracted
   per target from the claim refined grammar for `claims/hydradb.claim`. 2,278
   rows, 2,243 distinct, each with the `target` it covers. made on
-  `tushar/prune` at ef00fdb (2026-10-22), the `.all` variant (4 more list TRIM
+  `tushar/prune` at 258437a (2026-10-22), the `.all` variant (4 more list TRIM
   sentences than the default). on hydradb (internal revision): 1,174 accepted,
   breakdown in our internal notes
 - `typed-2vars-hydradb-claim-exists-table.jsonl`: the same command on
@@ -29,15 +29,15 @@ and `tools/inventory/violations.py` read them as they are
   nodes by 16.7 SR 14), `VALUE { FINISH }` became `VALUE { RETURN COUNT(*) AS
   x }`. hydradb (internal revision) results in
   `research/static-semantics-exists-table-2026-10-22.md`
-- `typed-2vars-whole-grammar-before-ef00fdb.jsonl`: types under scope, 2
+- `typed-2vars-whole-grammar-before-258437a.jsonl`: types under scope, 2
   variables, whole grammar (no claim), before extraction took the smallest
   context first. 1,228 distinct, each with the `targets` it covers. kept for
   the record in `research/static-semantics-inventory-2026-10-22.md`: it holds
   the 17 use after delete sentences the later list lost by witness choice. its
-  successor (1,310 sentences, after ef00fdb) was not kept
+  successor (1,310 sentences, after 258437a) was not kept
 - `scope-hydradb-claim.jsonl`, `scope-neo4j-claim.jsonl`: scope only, `purdom
   --short --claim claims/<engine>.claim --format jsonl`, 3 variables, from
-  2026-10-21 (main around f3f9269). on hydradb 295 of 790 accepted, on neo4j
+  2026-10-21 (main around 3e12b6c). on hydradb 295 of 790 accepted, on neo4j
   92 of 481
 
 ## adding one
