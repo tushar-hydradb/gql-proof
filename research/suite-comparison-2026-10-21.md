@@ -1,5 +1,7 @@
 # vishal's suite against gql-proof
 
+> for agents: dated working notes, terse on purpose. people start at the [readme](../README.md)
+
 vishal's suite (an internal pull request) ("complete generated models for all 266 ledger rules", by [@vixhal-baraiya](https://github.com/vixhal-baraiya), 2026-10-20) adds generated rule tests to hydradb. this compares the two approaches and measures its queries with our coverage
 
 ## the two approaches
