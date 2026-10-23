@@ -17,7 +17,7 @@ it was built for hydradb and runs against neo4j too. anything that takes gql tex
 on hydradb (internal revision), hydradb accepts 1,401 of the 2,243 typed queries. take out the queries that are our own mistakes, hydradb's documented deviations and the ones needing parameters, and hydradb handles 1,420 of 1,707 (83%). most of the rest is two hydradb parse gaps, and on our side one rule family about path patterns that we do not enforce yet
 
 not yet:
-- answers. a run checks that the engine accepts or rejects a query and with which status, not that the rows are right
+- answers, mostly. for queries that are a graph pattern and nothing else (1,667 of the 3,808 typed ones) a graph is built from the pattern and the row that must come back is known (`gql-proof oracle`); for the rest a run still checks only that the engine accepts or rejects the query and with which status
 - 3 variables, which the coverage argument needs for productions
 - a catalog, so nothing refers to a named graph, a graph type or a procedure
 
@@ -124,6 +124,13 @@ just neo4j                              # a throwaway neo4j in docker, every sho
 just hydradb <hydradb-checkout>           # short queries through a probe test in a hydradb checkout
 just hydradb-typed <hydradb-checkout>     # the typed set, same way
 python3 -I tools/engines/breakdown.py target/engines/hydradb-typed-results.jsonl
+```
+
+the witness graphs and expected rows, and a run that loads each graph and compares:
+
+```
+gql-proof oracle --match-mode-default different-edges sentences/typed-2vars-hydradb-claim-path-minimums.jsonl > target/engines/oracle-typed.jsonl
+just hydradb-oracle <hydradb-checkout>     # each graph loaded, the query run, rows compared by _id
 ```
 
 `breakdown.py` sorts every refusal by cause: our invalid query, an engine parse gap, a documented deviation, a data error raised as it should, a bug already reported. its rules match hydradb's messages at an internal revision, a new engine needs its own
