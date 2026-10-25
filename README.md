@@ -129,8 +129,8 @@ python3 -I tools/engines/breakdown.py target/engines/hydradb-typed-results.jsonl
 the witness graphs and expected rows, and a run that loads each graph and compares:
 
 ```
-gql-proof oracle --match-mode-default different-edges sentences/typed-2vars-hydradb-claim-path-minimums.jsonl > target/engines/oracle-typed.jsonl
-just hydradb-oracle <hydradb-checkout>     # each graph loaded, the query run, rows compared by _id
+gql-proof oracle --match-mode-default different-edges --declarations claims/hydradb.declarations.json sentences/typed-2vars-hydradb-claim-vars.jsonl > target/engines/oracle-typed.jsonl
+just hydradb-oracle <hydradb-checkout>     # each graph loaded, the query run, the whole result compared, then every near miss
 ```
 
 `breakdown.py` sorts every refusal by cause: our invalid query, an engine parse gap, a documented deviation, a data error raised as it should, a bug already reported. its rules match hydradb's messages at an internal revision, a new engine needs its own
