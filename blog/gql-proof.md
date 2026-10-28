@@ -19,8 +19,8 @@ The trouble is that "supports" is doing a lot of heavy lifting in that sentence.
 Supports according to whom? Tested how? Against which parts of a standard that
 runs to several hundred pages?
 
-At [HydraDB](https://hydradb.com) we build [hydradb](TODO-link), a graph engine
-with a GQL frontend, and we wanted an honest answer to that question for
+At HydraDB we build [hydradb](https://github.com/hydra-db/hydradb), a graph
+engine with a GQL frontend, and we wanted an honest answer to that question for
 ourselves. Not "we wrote a lot of tests", but "here is every construct the
 standard defines for the features we claim, here is a valid query using each
 one, here is what our engine did with it, and here is the list of things we
@@ -325,8 +325,8 @@ So every target ends up in one of three states, a shape borrowed from code
 coverage
 ([Bardin et al., ICST 2015](https://doi.org/10.1109/ICST.2015.7102607)):
 **covered**, **proven infeasible** (no valid tree exists, and the labels say
-why), or **unknown**. At three variables, with hydradb's claim, that is 4,399
-of 4,540 productions covered and 141 never, and an audit at two variables had
+why), or **unknown**. At three variables, with hydradb's claim, that is 4,399 of
+4,540 productions covered and 141 never, and an audit at two variables had
 predicted exactly those counts before the three variable run ever finished.
 
 ## Step 8: trust nothing, check everything twice
