@@ -3,72 +3,77 @@ title: Testing a graph database against the GQL standard, all of it
 publishDate: 2026-10-28
 tags: ["rust", "gql", "testing", "graph-databases"]
 summary: |
-  GQL became an ISO standard in 2024 and every graph database now says it
-  "supports GQL". Nobody can say how much. gql-proof generates queries straight
-  from the standard, so the answer has a denominator. This post walks through
-  how it works, and the papers each piece was borrowed from.
+  Every graph database says it "supports GQL". Nobody can say how much. So we
+  taught a machine to read the standard and write the queries itself. It took a
+  road map, a train timetable, and a lot of tickets.
 ---
 
 In April 2024, ISO published
 [ISO/IEC 39075](https://www.iso.org/standard/76120.html), better known as GQL:
-the first new ISO database language since SQL. Graph databases have been
-adopting it since, and each one ships a page saying which parts of GQL it
-supports.
+the first new ISO database language since SQL. If you have seen Cypher, GQL
+will look familiar:
 
-The trouble is that "supports" is doing a lot of heavy lifting in that sentence.
+```text
+MATCH (a)<-[e]-(b) RETURN a, e
+```
+
+Find every node `a` with an edge `e` pointing into it from some node `b`, and
+return them. Graph databases have been adopting GQL since, and each one ships a
+page saying it supports GQL, usually with a nice green checkmark.
+
 Supports according to whom? Tested how? Against which parts of a standard that
-runs to several hundred pages?
+runs to several hundred pages? The checkmark has a numerator, the things someone
+tested, but no denominator. I will call this the `missing denominator`, and the
+rest of this post is about finding it.
 
 At HydraDB we build [hydradb](https://github.com/hydra-db/hydradb), a graph
-engine with a GQL frontend, and we wanted an honest answer to that question for
-ourselves. Not "we wrote a lot of tests", but "here is every construct the
-standard defines for the features we claim, here is a valid query using each
-one, here is what our engine did with it, and here is the list of things we
-could not reach and why".
-
-This post is about the tool we built to get that answer, [gql-proof](TODO-link).
-If you have ever read a code coverage report, you already know the idea: it is
-coverage, except the code being covered is the standard itself. It reads the
-standard by machine and generates queries from it, so the yardstick is the
-standard and not whatever we happened to think of. The post walks through the
-pipeline stage by stage, and since almost every idea in it was borrowed, it
-points at the paper each one came from.
-
----
-
-## Motivation: the missing denominator
-
-There are two well known ways to test a database's query language today, and
-both have a hole in the same spot.
-
-**Fuzzers** like [SQLancer](https://github.com/sqlancer/sqlancer) and, for
-graphs, [GDsmith](https://arxiv.org/abs/2206.08530) generate random queries and
-look for crashes or inconsistencies, for example two equivalent queries that
-return different rows. They are great at finding bugs. But an engine that is
-consistently wrong passes every consistency check, and a fuzzer cannot tell you
-how much of the language it has exercised. "We ran it for a day" is not a
-coverage number.
-
-**Conformance suites** (a TCK, like the
-[openCypher TCK](https://github.com/opencypher/openCypher/tree/master/tck) or
-the one the GQL community has started) are hand written scenarios with expected
-results. They are great at checking answers. But they cover what their authors
-thought of, and nothing tells you how much of the standard that is.
-
-What both are missing is a **denominator**. To say "we support 83% of GQL" you
-need to know what 100% is. So the first design decision was simple: the targets
-come from the standard, every target is either covered or explained, and nothing
-is tagged by hand.
+engine with a GQL frontend, and we wanted an honest answer for ourselves. So we
+built [gql-proof](https://github.com/tushar-hydradb/gql-proof). If you have ever
+read a code coverage report, you already know the idea: it is coverage, except
+the code being covered is the standard itself.
 
 > [!NOTE]
-> Nothing ISO owns is in the repository. ISO's grammar files are a free
-> download under its customer licence, and the standard itself is a paid, single
-> user PDF. gql-proof reads your own copies and keeps everything derived from
-> them local.
+> Almost every idea in here is borrowed. I link the paper each one came from
+> as we go, and they are all collected at the end.
 
 ---
 
-## The running example
+## Motivation
+
+There are two usual ways to test a query language, and both have a hole in the
+same spot.
+
+**Fuzzers** like [SQLancer](https://github.com/sqlancer/sqlancer) and, for
+graphs, [GDsmith](https://arxiv.org/abs/2206.08530) throw random queries at an
+engine and look for crashes, or for two equivalent queries that disagree. They
+find real bugs. But an engine that is consistently wrong passes every
+consistency check, and "we ran it for a day" is not a coverage number.
+
+**Conformance suites** (a TCK, short for technology compatibility kit, like the
+[openCypher TCK](https://github.com/opencypher/openCypher/tree/master/tck)) are
+hand written queries with expected answers. They check answers well. But they
+cover what their authors thought of, and nothing tells you how much of the
+standard that is.
+
+What I actually want is a report that says, for every feature an engine claims
+(GQL splits the language into optional features with codes like `G035`):
+
+| for feature G035                                | status                           |
+| ----------------------------------------------- | -------------------------------- |
+| every construct the standard defines for it     | used by at least one valid query |
+| the engine's answer to each of those queries    | checked against the standard     |
+| constructs no valid query can ever reach        | listed, each with the reason     |
+
+where every row is backed by something you can look at. For the query above, a
+line of that report reads:
+
+| construct                     | query                            | engine's answer          |
+| ----------------------------- | -------------------------------- | ------------------------ |
+| an edge pointing left, `<-[e]-` | `MATCH (a)<-[e]-(b) RETURN a, e` | matches the standard ✓  |
+
+---
+
+## The map
 
 Throughout this post I'll use a tiny grammar to show what each stage does before
 showing what it does to GQL. Addition, subtraction and unary minus:
@@ -82,437 +87,488 @@ paren ::= "(" expr ")"
 num   ::= digit+
 ```
 
-Think of the grammar as a road map of a city. Every rule is a road, and every
-query is a trip through the city. Testing a language then becomes a question
-about trips: which set of trips is enough?
+Read `::=` as "is made of", `|` as "or", `*` as "any number of", `+` as "one or
+more", and anything in quotes as literal text. So a `term` is a `neg`, a `num`
+or a `paren`.
 
-We will keep coming back to this city. Here is the whole journey in one place,
-so you know where each section fits:
+Think of the grammar as a road map of a city. Every choice in a rule is a road:
+`term` has three roads leaving it, one to `neg`, one to `num`, one to `paren`.
+Every query is a trip through the city. Testing a language then becomes a
+question about trips: which trips do we need to take before we can say we have
+seen the whole city?
 
-| Step | In the city                                 | What it buys                                        |
-| ---- | ------------------------------------------- | --------------------------------------------------- |
-| 1    | Get the official map, not a hand drawn one  | The denominator comes from the standard             |
-| 2    | Drive down every road once                  | Every grammar rule is used by some query            |
-| 3    | Enter every junction from every side        | Rules tested in every context they appear in        |
-| 4    | Paint the no-entry signs onto the map       | Shape rules and feature claims hold by construction |
-| 5    | Obey laws that need a memory, like tickets  | Queries that are valid, not just parsable           |
-| 6    | Work out how many passengers are enough     | A proof that small queries see everything           |
-| 7    | Mark the roads no legal trip can use        | "Never" becomes a reported answer                   |
-| 8    | A second inspector checks every trip        | No generator bug gets blamed on the engine          |
-| 9    | Check you arrived at the right address      | Right answers, not just accepted queries            |
-| 10   | Write down the fine print                   | A claim that says what it rests on                  |
+For GQL the map is the grammar ISO publishes alongside the standard. It has
+2,658 roads.
 
-## Step 1: the map comes from the standard
 
-ISO publishes GQL's grammar as an XML file of BNF definitions. That file is
-still the 2024 one, while
-[Technical Corrigendum 1](https://www.iso.org/standard/93701.html) (2026)
-changed parts of the grammar, and its edits only exist in a PDF. So the first
-stage downloads ISO's files, checks them against pinned checksums (a changed
-file should stop the build, not quietly change what we generate), pulls the
-corrigendum's grammar edits out of its PDF, and applies them.
+## Every road, once
 
-The result is desugared into a plain context free grammar: every `[optional]`,
-`{group}` and `repetition...` becomes ordinary nonterminals. For GQL that is
-1,266 nonterminals and 2,658 productions. That is the city: 2,658 roads.
-
-The same goes for features. GQL is split into optional features (`G035`, `GQ15`,
-...) and the standard ties each to the grammar with conformance rules of the
-form "without feature X, conforming GQL language shall not contain Y". Think of
-features as districts of the city. gql-proof reads those rules out of the
-standard's PDF and checks the extraction against the standard's own feature list
-and tables, so a copy laid out differently fails loudly instead of silently
-tagging the wrong thing.
-
-One more thing has to be settled before generating anything: how to print a
-trip as directions. We always put one space between tokens. That sounds
-obviously safe, but it is not free: two tokens glued or split the wrong way can
-read as something else, the way `<-` and `< -` mean different things. So
-`gql-proof check-grammar` proves, once for the whole grammar, that every chunk
-we print as a single token really is a single token. The directions we print
-can never be misread.
-
-## Step 2: drive down every road
-
-The oldest idea in the pipeline is from 1972.
+The oldest idea here is from 1972.
 [Paul Purdom's sentence generator](https://doi.org/10.1007/BF01932308) finds a
-small set of sentences that together use every production of a grammar at least
-once. It precomputes, for every nonterminal, its shortest derivation and the
-cheapest way to reach it from the start symbol, then builds sentences greedily,
-each one picking up as many unused productions as it can.
+small set of sentences that together use every road at least once. It
+precomputes, for every rule, the shortest way to finish it and the cheapest way
+to reach it from the start, then greedily builds trips that pick up as many new
+roads as they can.
 
-For our toy grammar one sentence is enough:
+For our toy, one trip is enough:
 
 ```text
 -(1 + 2) - 3
 ```
 
-`expr` with and without a tail, both operators, and all three forms of `term`:
-every road, one trip.
+`expr` with and without a tail, both operators, all three roads out of `term`.
+Every road, one trip. On all of GQL it takes milliseconds, since it never
+searches, it only looks things up in two tables.
 
-The only thing we added is a length budget. Purdom's sentences can get long, and
-long queries are hard to read when they fail. Zheng and Wu's reference length
-([as described by Xu, Zheng and Chen](https://doi.org/10.1109/SEFM.2010.21))
-gives a principled cap: take, over all productions, the length of the shortest
-sentence that covers it. No covering set can do better than that maximum, so it
-is the tightest cap that loses nothing.
+So we are done, right? ...right?
 
-This step is cheap. On the whole GQL grammar it takes milliseconds, because it
-never searches: everything is a lookup in two precomputed tables.
 
-## Step 3: every junction, from every side
+## Every junction, from every side
 
-Driving down every road once is a weak test. A road can behave differently
-depending on where you came from. Anyone who has debugged a parser knows this:
-a `-` at the start of an expression and a `-` after another operator are the
+Driving down every road once is a weak test, because a road behaves differently
+depending on where you came from. Anyone who has written a parser knows this: a
+`-` at the start of an expression and a `-` right after another `-` are the
 same character and very different bugs.
 
-So the next two criteria count **contexts**, not just roads.
+So call each place a rule can show up a **junction**, and ask for every road
+out of every junction
+([Lämmel calls this context dependent rule coverage](https://doi.org/10.1007/3-540-45314-8_15)).
+In the toy, `term` shows up at three junctions and has three roads out, so one
+trip becomes nine:
 
-**Every road from every junction.** Lämmel's
-[context dependent rule coverage](https://doi.org/10.1007/3-540-45314-8_15)
-(CDRC) asks for every form of a rule in every place that rule can appear. In
-our toy, `term` has three forms and appears in three places, so that is nine
-trips instead of one:
+| `term` shows up…    | as a number | as a minus | in brackets |
+| ------------------- | ----------- | ---------- | ----------- |
+| at the start        | `1`         | `-1`       | `(1)`       |
+| after an operator   | `1 - 2`     | `1 - -2`   | `1 - (2)`   |
+| after a unary minus | `- 1`       | `--1`      | `-(1)`      |
+
+[Havrikov, Kampmann and Zeller's k-paths](https://doi.org/10.1109/ASE.2019.00027)
+go one further and ask for every chain of k roads in a row, since bugs like to
+hide in combinations. Their paper also hands us the algorithm: shortest way in,
+the target, shortest way out. Still table lookups, still fast.
+
+Now we have a lot of trips. Time to find out how many of them are legal.
+
+
+## Rules the map doesn't show
+
+The grammar is only the map. The rules of the road live somewhere else.
+
+GQL has around a thousand **syntax rules**, written in English, and 426 of them
+forbid things the grammar happily allows. For example, a path pattern must
+contain at least one node. The grammar does not know that, so this is a
+perfectly good trip on the map:
 
 ```text
-                          a number   a minus   brackets
-term at the start          1          -1        (1)
-term after an operator     1 - 2      1 - -2    1 - (2)
-term after a unary minus   - 1        --1       -(1)
+MATCH <- ?
 ```
 
-**Every short chain of turns.**
-[Havrikov, Kampmann and Zeller's k-paths](https://doi.org/10.1109/ASE.2019.00027)
-ask for every sequence of k roads you can take in a row. Bugs like to hide in
-combinations, and k-paths ask for combinations without asking for all of them.
-The chain `expr → term → neg → term → paren` gets a trip of its own: `-(1)`.
+`<-` is an edge pointing left, and `?` makes it optional: it may be there or
+not. So this matches an edge which may or may not exist, between no nodes at
+all. Very zen. Parses fine. Not GQL.
 
-Their paper also gives the algorithm we use for both, and it is the same trick
-as Step 2: to cover a target, take the shortest way to get there, the target
-itself, and the shortest way to finish everything else. Table lookups again.
-With every feature claimed, GQL has 3,416 of these context targets and we reach
-3,408. The other eight are listed, each with the reason.
+The obvious fix is to generate, then throw away whatever breaks a rule. That
+works, but it quietly defeats the point: if the only trip that used some road
+got thrown away, we just lost coverage without noticing.
 
-## Step 4: painting the signs onto the map
+So instead we paint the signs onto the map. Take the toy, and pretend a rule
+said "no unary minus directly after another unary minus". We split `term` into
+two copies, and the copy that comes after a minus simply has no road back into
+another minus:
 
-So far everything is about which roads exist. But a lot of what GQL forbids is
-not on the map at all. The standard has around a thousand **syntax rules**,
-written in English, and 426 of them restrict what a query may contain. Think of
-them as road signs: the road is there, but you may not take it.
-
-Some of these signs only care about the shape of the trip. The standard says a
-path pattern must contain at least one node, so `MATCH <- ?` (an edge that may
-be absent, and nothing else) parses fine but is not valid GQL. You can decide
-that by looking at the query's tree, with no other knowledge.
-
-The usual way to handle rules like this is to generate a query and then throw
-it away if it breaks a rule. We do the opposite: we redraw the map so that the
-illegal turn does not exist.
-
-Here is what that looks like on the toy. Suppose a rule said "a unary minus may
-not directly follow another unary minus", so `--1` is out. We split `term` into
-two copies, one for "right after a minus" and one for everywhere else, and the
-copy after a minus simply has no road back into another minus:
-
-```text title=toy-refined.bnf
+```text title=toy.bnf del={4} ins={5-6}
+expr        ::= term (op term)*
+op          ::= "+" | "-"
 term        ::= neg | num | paren
-term_after  ::= num | paren          (no neg here)
+neg         ::= "-" term
 neg         ::= "-" term_after
+term_after  ::= num | paren
+paren       ::= "(" expr ")"
+num         ::= digit+
 ```
 
-Every trip on the new map obeys the rule, and Steps 2 and 3 run on it
-unchanged. Nobody filters anything.
+`--1` is now not a trip you can take. Nobody filters anything, and every step
+so far runs on the new map unchanged.
 
-This works for every shape rule, not just toy ones, because of a classic result
-from 1967: a grammar combined with any finite set of checks like these is again
-a grammar ([Thatcher](<https://doi.org/10.1016/S0022-0000(67)80022-9>); see
-[TATA](https://inria.hal.science/hal-03367725) for the modern treatment). In
-the formal language each rule is a small **tree automaton**: a state passed
-down from parent to child, a state passed back up, and the right to reject a
-node. Each nonterminal gets one copy per pair of states it can see, exactly
-like `term` and `term_after` above.
+That this always works is a result from 1967
+([Thatcher](<https://doi.org/10.1016/S0022-0000(67)80022-9>)): a grammar
+combined with any rule of this kind is again a grammar. "This kind" means a
+rule that can be checked by passing a small note along the tree. Here the note
+is "you are right after a minus": it is handed down from `neg` to the `term`
+below it, and that `term` refuses to be another `neg`. The formal name for such
+a rule is a **tree automaton**, and painting it onto the map gives each rule one
+copy per note it can receive, exactly like `term` and `term_after`.
 
-**Features get the same treatment.** An engine's claim is a list of feature
-codes, say `claims/hydradb.claim`. Every feature it does not claim becomes a
-sign that reads "this district is closed". Generate from that map and you only
-get queries inside what the engine says it supports. Now flip it: open exactly
-one closed district at a time, and every trip through it is a query the engine
-**has to reject**. A whole test suite of "you should refuse this", for free.
+**Features get the same paint.** An engine's claim is the list of feature codes
+it supports, and every feature it does not claim becomes a sign: "district
+closed", a set of roads that vanish. Generate from that and you only get
+queries inside the claim. Now flip it. Open exactly one closed district, and
+every trip through it is a query the engine **must reject**. A whole suite of
+negative tests, for free, yay :D
+
+Painting does make the map bigger. With every sign for hydradb's claim painted
+on, its map has 4,540 roads, copies like `term_after` included.
 
 > [!NOTE]
-> The discipline here comes from software product lines:
-> [Kästner et al.'s CIDE](https://doi.org/10.1007/978-3-642-02571-6_11) only
-> lets you tag parts of a grammar that are already optional, so removing a
-> feature never leaves broken syntax. The standard's conformance rules turn out
-> to follow the same discipline, which is what makes extracting them by machine
-> work.
+> This trick works because the standard's feature rules only ever tag parts of
+> the grammar that are already optional, so closing a district never leaves a
+> broken road behind. Software product lines call this discipline
+> [CIDE](https://doi.org/10.1007/978-3-642-02571-6_11), and the standard turns
+> out to follow it.
 
-## Step 5: laws that need a memory
+
+## Tickets, please
 
 Here is where it gets hard, and where most of the work went.
 
-Most of the rules that matter cannot be decided by looking at one spot in the
-trip. You cannot ride a train without a ticket you bought earlier. In GQL terms,
-`MATCH (a) RETURN b` is perfectly shaped and still invalid, because `b` was
-never bound. Adding a date to a node is a type error. These rules need a
-**memory** of what happened earlier in the trip, and the earlier part can be
-arbitrarily far away in the query.
+Painting signs works for rules whose note only needs to travel from a road to
+its neighbours. Most of the rules that matter need to look much further. The
+big one: a variable has to be declared before it is used.
 
-Ignore them and you get garbage. Hennessy and Power ran Purdom on the ISO C++
-grammar and
+```text
+MATCH (a) RETURN b
+```
+
+Perfect shape, and still invalid, because nobody declared `b`.
+
+From here on, think of variables as train tickets. Declaring a variable buys a
+ticket. Using a variable rides on it. A ride needs a ticket bought earlier in
+the same trip, and one ticket is good for as many rides as you like.
+
+Here is the trip above as a tree:
+
+```text
+                 query
+               /       \
+          MATCH         RETURN
+            |              |
+           (a)             b
+     buys ticket a    rides on ticket b   ✗ never bought
+```
+
+The purchase and the ride sit in different branches. In a real query there can
+be whole subqueries between them, many levels apart. A painted sign only passes
+its note between neighbours, so it has no way to check this.
+
+Types are the same story with a bit more on the ticket: a node ticket cannot be
+used where a date is expected.
+
+Ignore these rules and you get garbage. Hennessy and Power ran Purdom on the ISO
+C++ grammar and
 [got 81 sentences, 7 of which were valid programs](https://doi.org/10.1007/s10664-008-9067-7).
-A test suite that is 91% invalid input mostly tests the error messages.
+A test suite that is 91% invalid mostly tests the error messages.
 
-### Attempt one: one map per pocket
 
-The obvious move is to do what Step 4 did and put the memory into the map: a
-separate copy of every road for every possible set of tickets in your pocket.
-"This road, holding a node ticket called `a`, with `b` used but not yet bought,
-and `c` a string."
+### One map per pocket
 
-It works. With two variable names it produced 1.7 million productions (from
-2,658), took five minutes and 2.3 GB, and every query it generated was valid.
-With three names it never finished in four hours. Every fact is per name, so
-each new name multiplies the number of possible pockets, and the number of
-copies of the map with it.
-[Gopinath, Nemati and Zeller's input algebras](https://doi.org/10.1109/ICSE43902.2021.00070)
-rewrite the grammar the same way and hit the same wall.
+The obvious move is to do what we just did, and paint the tickets onto the map
+too. A copy of every road for every possible pocket full of tickets:
+
+```text
+return_item  [a: node ticket, b: no ticket, c: string ticket]  ::= ...
+return_item  [a: node ticket, b: edge ticket, c: string ticket]  ::= ...
+return_item  [a: edge ticket, b: no ticket, c: string ticket]  ::= ...
+...
+```
+
+It works. With two variable names it produced 1.7 million rules (from 2,658),
+took 5mins and 2.3GB, and every single query it generated was valid.
+
+With three names it did not even finish, and I got impatient after four hours.
+Every pocket is per name, so each new name multiplies the pockets, and the
+copies of the map with them.
 
 > [!NOTE]
 > This is where everybody else takes a different road.
 > [Xsmith](https://doi.org/10.1145/3624007.3624056), Csmith, SQLancer and
-> GDsmith carry a symbol table beside the generator and consult it while
-> choosing, the way a compiler would. ISLa and Fandango solve constraints over
-> an untouched grammar. All of them get valid programs, and none of them keeps a
-> coverage target over the valid ones: they can tell you a query is valid, but
-> not which valid queries they never made. The closest precedent is
-> [Harm and Lämmel's two-dimensional approximation coverage](https://www.informatica.si/index.php/informatica/issue/view/96/84),
-> from 2000, which says outright that some targets become infeasible and leaves
-> them to the user.
+> GDsmith keep a symbol table beside the generator, the way a compiler would.
+> ISLa and Fandango solve constraints over an untouched grammar. They all get
+> valid programs. None of them can tell you which valid programs they never
+> made, which is exactly the number we are after.
 
-### Attempt two: think like a journey planner
 
-The fix came from an unexpected place: train timetables.
+### Receipts, not pockets
 
-A journey planner has our exact problem. The honest way to model a rail network
-is a copy of every station for every minute of the day. That graph is far too
-big to build, so [RAPTOR](https://doi.org/10.1287/trsc.2014.0534), the round
-based transit router, never builds it. It works in rounds over the timetable
-itself, and each round only looks again at the routes through stops that got
-better in the last one.
+A journey planner has the same problem. The honest model of a rail network is a
+copy of every station for every. _damn_. minute of the day. Trivially accurate,
+but there's already a RAM shortage, and we ain't got all day to generate a
+single query. So journey planners never build it, and neither do we.
 
-The grammar version of "cheapest route" is older than RAPTOR:
-[Knuth's grammar problem](<https://doi.org/10.1016/0020-0190(77)90002-3>) (1977)
-is Dijkstra for grammars, the cheapest derivation of every nonterminal. It is
-exactly what Purdom computes in Step 2.
+Instead of carrying a whole pocket around, every branch of the tree gets a
+**receipt** with two lines: the tickets it bought, and the rides it still owes
+a ticket for.
 
-Put together, the engine works like this:
+One more thing before we read any receipts: **tickets have numbers, not
+names**. Within a receipt, the first name you meet becomes ticket #1, the next
+new name #2, and the same name always gets the same number. A receipt for
+`MATCH (a) RETURN a` and one for `MATCH (b) RETURN b` come out identical, and
+the real names are only written on at the very end. A query only ever asks "is
+this the same variable?", so this loses nothing, and it is what stops the
+multiplication: a receipt does not care what you called anything.
 
-- **Every stretch of a trip gets a receipt.** A label summarises a subtree: the
-  tickets it needs from outside, the tickets it hands out, and the type of what
-  it produces. The receipt only says what the stretch does, never where it will
-  be used, so it is computed once and reused everywhere.
-- **Tickets have no names on them.** `MATCH (a) RETURN a` and
-  `MATCH (b) RETURN b` get the same receipt: "buys one node ticket, uses it".
-  Names are written on at the very end. This is data independence
-  ([Wolper, 1986](https://doi.org/10.1145/512644.512661)): a program that only
-  asks "is this the same variable?" behaves the same under any renaming, so
-  checking one naming checks them all.
-- **Receipts are computed bottom up, in rounds**, and each round only revisits
-  rules whose parts gained a new receipt. Database people call this semi-naive
-  evaluation. RAPTOR calls it marking.
-- **A rule is read left to right**, like a train route. A ticket bought in an
-  earlier part pays for a ride in a later part, and a combination that can never
-  be paid for is dropped on the spot, before anything is built on top of it.
-- **Receipts nobody can tell apart are merged.** If no later stretch can see
-  the difference between two receipts, they become one, the way tabled logic
-  programs do answer subsumption
-  ([Swift and Warren](https://doi.org/10.1007/978-3-642-15675-5_26)). Extraction
-  makes them concrete again later.
+Now let's settle the bill for `MATCH (a) RETURN a`, one branch at a time:
 
-Then, for each coverage target, we walk back down and pull out the smallest
-valid query that contains it.
+1. `(a)` buys a node ticket. Receipt: **bought #1, owes nothing.**
+2. `RETURN a` rides on `a`. Receipt: **bought nothing, owes a ride on #1.**
+3. Glue them, left to right. Tickets bought on the left pay for rides on the
+   right, and the left bought #1. Receipt: **bought #1, owes nothing.** Valid.
 
-The difference is not subtle. At two variables the typed run went from 526
-seconds to 19. At three it went from never finishing to about two and a half
-minutes on a single machine. Along the way, making it faster flushed out three
-bugs where the engine said "no valid query exists" for a target that had one.
-For a tool whose whole pitch is honest reporting, that is the worst kind of bug.
+And the broken one, `MATCH (a) RETURN b`:
 
-## Step 6: how many passengers are enough?
+1. `(a)` buys a node ticket, #1.
+2. `RETURN b` rides on `b`, a different name, so a different number: **owes a
+   ride on #2.**
+3. Glue them. Nobody bought #2. Receipt: **bought #1, owes a ride on #2.** The
+   query is finished and still owes something, so it is invalid.
 
-Every number above came with "at two variables" or "at three variables"
-attached. Capping the number of variables is what makes the search finite. It
-also raises the obvious question: what would a fourth variable find that three
-did not?
+The search builds these receipts from the leaves up, and keeps them cheap:
 
-Testing theory has a name for "we tested up to size n and assume that is
-enough". [Bernot, Gaudel and Marre](https://doi.org/10.1049/sej.1991.0040) call
-it the **regularity hypothesis**, and in their framework it is an assumption you
-pick from what you know about the program.
+- It works in rounds, and each round only looks again at rules where some part
+  got a new receipt last round.
+- A combination that can never be paid for is dropped on the spot, before
+  anything is built on top of it.
+- Two receipts that no later step can tell apart are merged into one.
 
-Here it can be more than an assumption. Remember that tickets have no names, and
-rules only ever ask "are these the same ticket?". So two variables that no rule
-forces apart can be folded into one without changing which roads the query
-uses. Keep folding and the only variables left are ones the standard says must
-be distinct, and those come in lists, like `RETURN a, b, c`. Count how many such
-variables a list needs at its widest point and you get a cutoff: **3 variables
-are enough to reach every road, and 4 to reach every road from every
-junction.** Bigger queries can be longer, but they cannot reach anything new.
+Then, for each junction we want, we walk back down and pull out the smallest
+valid query that goes through it.
 
-That is the same shape as cutoffs in model checking, where a register automaton
-with k registers is nonempty iff it accepts a word over k + 1 values
-([Kaminski and Francez](<https://doi.org/10.1016/0304-3975(94)90242-9>)).
+> [!NOTE]
+> The lineage, for the curious. Rounds that only revisit what changed are how
+> [RAPTOR](https://doi.org/10.1287/trsc.2014.0534), the round based transit
+> router, avoids the every-minute copy; database people call the same thing
+> semi-naive evaluation. Cheapest derivations of a grammar are
+> [Knuth's grammar problem](<https://doi.org/10.1016/0020-0190(77)90002-3>),
+> Dijkstra for grammars. Numbers instead of names is
+> [data independence](https://doi.org/10.1145/512644.512661). Merging receipts
+> is what tabled logic programs call
+> [answer subsumption](https://doi.org/10.1007/978-3-642-15675-5_26).
+
+The difference is not subtle. At two variables: 526s down to 19s. At three: from
+"I got impatient" to about 2.5mins.
+
+Making it faster also flushed out three bugs where the tool said "no valid query
+exists" for a junction that had one. For a tool whose whole pitch is honest
+reporting, that is the worst kind of bug, and I am glad the speed work found
+them before anyone else did.
+
+
+## Side Quest: how many tickets are enough?
+
+Every number above came with "at two variables" or "at three variables". The cap
+is what makes the search finite. It also begs the question: what would a fourth
+variable find that three did not?
+
+This one is a proof, so if you only care about how the queries get made, feel
+free to skip to the next section.
+
+If you have ever done a proof by induction, you know the move. Show it for the
+base case, show one step, and every bigger case is the same step again. Testing
+has the same shape. Say you are testing sums:
+
+```text
+a + b + c
+a + b + c + d
+```
+
+The second one has an extra variable, but if the code computing it is a fold,
+it is just one more turn of the same loop. It tests nothing new.
+
+Most GQL tickets behave like that. A rule only ever asks "same ticket or not?",
+so two tickets that no rule forces apart can be merged into one, and the query
+still drives down exactly the same roads. Keep merging until you can't.
+
+What is left are tickets the standard says must be different, and those come
+in lists. In `LET x = 1, y = 2, z = 3` the three names have to be distinct. So
+the question becomes: how long a list does any road need?
+
+- The grammar spells a list as a first item, then a road for "another item",
+  then a road that ends the list. Driving the "another item" road takes three
+  items: one before it, one on it, one to end on. **3 tickets.**
+- Driving that same road from every junction includes the one where it leads
+  into itself, which takes one more item. **4 tickets.**
+
+No road needs a longer list, so with one ticket per item, 3 tickets drive every
+road and 4 drive every road from every junction. Bigger queries can be longer,
+but they cannot reach anything new.
+
+Testing people call "we checked up to size n and assume that's enough" a
+[regularity hypothesis](https://doi.org/10.1049/sej.1991.0040). Here it gets to
+be a theorem instead.
 
 And then we ran one past the bound anyway, because a theorem is only as good as
-its assumptions. It caught one we had missed: a `YIELD` list uses two slots per
-item, not one. The theorem now counts slots per item.
+its assumptions. It caught one:
 
-## Step 7: "never" is an answer
+```text
+MATCH (x)-[y]->() YIELD x, y FINISH
+```
 
-Some roads cannot be used by any legal trip. A production that exists only to
-spell something a syntax rule then forbids, for example. A fuzzer never notices
-these, because it never notices what it did not do. For a tool whose job is to
-say "this much of the standard", they are the most important line in the
-report.
+`YIELD` passes some variables on out of a pattern, and `FINISH` ends the query
+without returning anything. This is fine with 4 tickets and refused with 3,
+because each item in a `YIELD` list costs two tickets, not one: the variable
+itself, and the name it is passed on under. The theorem now counts tickets per
+item, so a `YIELD` list needs twice the tickets of any other list, and 3 is the
+cap for everything else.
 
-So every target ends up in one of three states, a shape borrowed from code
-coverage tools
-([Bardin et al., ICST 2015](https://doi.org/10.1109/ICST.2015.7102607)):
 
-- **covered**: here is a valid query that uses it,
-- **proven infeasible**: no valid query can use it, and the receipts say why,
-- **unknown**: we could not decide either way.
+## "Never" is an answer
 
-At three variables, with hydradb's claim, that is 4,399 of 4,540 productions
-covered and 141 never. An audit at two variables had predicted exactly those
-counts before the three variable run ever finished.
+Some roads cannot be used by any legal trip. A fuzzer never notices these,
+because it never notices what it did not do. For us they are the third row of
+the report we wanted at the start.
 
-## Step 8: a second inspector
+Here is one. The grammar lets a sort key be any value expression, including a
+nested query:
 
-A generator bug is dangerous here. If we generate an invalid query and the
-engine rightly rejects it, the report blames the engine. That is the fastest way
-to lose the trust of the people whose engine you are testing.
+```text
+MATCH (n) RETURN n ORDER BY EXISTS { MATCH (m) }
+```
 
-So every query passes a **second inspector** before it goes out: a checker
-written separately from the generator, that re-reads the finished query against
-the grammar and the syntax rules, straight from the rule text. Two
-implementations, one spec. Nothing goes out that the inspector refuses, and a
-test keeps the two in agreement.
+and the standard's syntax rules then forbid exactly that. So the road exists,
+and no legal trip can ever take it. The report says so, and says why:
 
-This is N-version programming, and the same instinct as
-[JEST](https://doi.org/10.1109/ICSE43902.2021.00015), which runs JavaScript
-engines against a mechanised spec and blames whichever side disagrees, the spec
-included.
+| road                               | status | why                                                            |
+| ---------------------------------- | ------ | -------------------------------------------------------------- |
+| a sort key containing `EXISTS {…}` | never  | 14.10 Syntax Rule 4: a sort key may not contain a nested query |
 
-It pays off in both directions. Running the generated set against hydradb has
-found queries that hydradb refused rightly, because the generator broke a rule
-we had not modelled yet. Each of those became a rule, not a patch.
+Every road ends in one of three states, a shape borrowed from code coverage
+tools ([Bardin et al.](https://doi.org/10.1109/ICST.2015.7102607)): **covered**,
+with a query to show for it; **never**, with the reason; or **unknown**, when we
+could not decide.
 
-## Step 9: arriving at the right address
+At three tickets, hydradb's 4,540 roads come out as 4,399 covered and 141 never.
+Five of those are `YIELD` lists waiting for more tickets. The rest are forbidden
+by a syntax rule, like the one above, or by one of our written-down readings of
+the standard. And an audit at two tickets had predicted exactly those counts,
+before the three ticket run ever finished. That one felt good.
 
-Accepting a query is not the same as answering it correctly. Parking somewhere
-is not the same as parking outside the right house. The latest stage gives every
-query a graph to run on and the answer it must produce there.
 
-**The graph is built from the query.** The generator already knows, for every
-variable, whether it is a node, an edge or a path, and what type it has. So
-instead of hoping some test dataset happens to fit, we build a small **witness
-graph** from the query's patterns so that a known row has to come back: build
-the city around the trip, then check the trip arrives. This is
-[reverse query processing](https://doi.org/10.1109/ICDE.2007.367896) (Binnig,
-Kossmann and Lo) for graph patterns: start from the result you want and build
-the database that produces it.
+## Side Quest: who checks the generator?
 
-**The answer comes from the standard.** A reference evaluator, written from the
-standard's general rules (the part of the text that says what a query means),
-computes the expected result. It is slow and literal on purpose. The method
-follows
-[Guagliardo and Libkin's formal semantics of SQL](https://doi.org/10.14778/3151113.3151116):
+If the generator makes an invalid query and the engine rightly rejects it, the
+report blames the engine. That is the fastest way to lose the trust of the
+people whose engine you are testing.
+
+So every query passes a second inspector before it goes out: a checker written
+separately from the generator, that reads the finished query against the
+grammar and the syntax rules straight from their text. Two implementations, one
+spec. Nothing goes out that the inspector refuses.
+
+Same instinct as [JEST](https://doi.org/10.1109/ICSE43902.2021.00015), which
+runs JavaScript engines against a spec written as executable code and blames
+whichever side disagrees, the spec included. And it pays off: some queries
+hydradb refused turned out to be refused rightly, because the generator broke a
+rule we had not painted yet. Each of those became a rule, not a patch.
+
+
+## Did we arrive at the right address?
+
+Accepting a query is not the same as answering it right. Parking somewhere is
+not the same as parking outside the right house.
+
+So every query now gets a graph to run on, and the answer it must produce
+there. The graph is built **from the query**: the generator already knows which
+variables are nodes, edges and paths, and their types, so we build a tiny
+**witness graph** where a known row has to come back. Build the city around the
+trip, then check the trip arrives.
+
+Take the query from the very top:
+
+```text
+MATCH (a)<-[e]-(b) RETURN a, e
+```
+
+The witness graph is exactly what the pattern asks for, and nothing else:
+
+```text
+(n1) <--e1-- (n2)
+```
+
+so the answer must be one row, `a = n1, e = e1`. An engine that returns no
+rows, two rows, or `n2` is wrong, and we know it without anyone writing an
+expected answer by hand. This is
+[reverse query processing](https://doi.org/10.1109/ICDE.2007.367896), for graph
+patterns: start from the result you want and build the database that produces
+it.
+
+For bigger queries the expected answer comes from a reference evaluator written
+straight from the standard's rules for what a query means. It is slow and
+literal on purpose, the way
+[Guagliardo and Libkin](https://doi.org/10.14778/3151113.3151116) did for SQL:
 write the semantics down as code, run it against real engines, and let the
 standard settle every disagreement.
 
-Run against hydradb, this found bugs no amount of "does it parse" testing would
+Against hydradb, this found bugs no amount of "does it parse" testing would
 have:
 
-- A quantified `?` that dropped its one iteration case, so `( <- ? )` did not
-  mean `{0,1}`.
-- A multiset alternation `|+|` counted as a union with a remainder.
-- `SUM(NULL)` answering 0, where the standard says null.
+| query       | what hydradb did                                                             |
+| ----------- | ---------------------------------------------------------------------------- |
+| `( <- ? )`  | the optional edge, "zero or one times", lost its one-time case               |
+| `\|+\|`     | `A \|+\| B` should return every match of A and every match of B, duplicates included; hydradb counted it as a union with a remainder |
+| `SUM(NULL)` | answered 0, where the standard says null                                     |
 
-Each one was checked by hand against the text and on a three node graph before
-it was called a bug.
-
-## Step 10: the fine print
-
-All of this adds up to a claim, and a claim is only as strong as what it rests
-on. We write it the way Bernot, Gaudel and Marre frame testing
-([and Gaudel and Le Gall revisit](https://arxiv.org/abs/0804.0970)). Testing
-every possible input would prove the engine correct. Every step down from that
-is a stated **hypothesis**: three variables are enough, the witness graphs are
-representative, the engine's answers can be observed as tables and status codes.
-Each hypothesis is marked as proven, built in by construction, or assumed, and
-the assumed ones are listed where you can argue with them.
-
-That is the end goal: for every feature an engine claims, evidence that every
-construct the standard defines for it shows up in some valid query, that the
-engine answers each one right, with the right rows or the right error, and an
-honest list of what could not be reached.
+Yes, that is our zen friend `<- ?` from earlier, back as a real bug. Each of
+these was checked by hand against the text, on a three node graph, before we
+called it a bug.
 
 ---
 
 ## Where this leaves hydradb
 
-Running this against our own engine was humbling in a useful way. On the first
+Running this against our own engine was humbling, in a useful way. On the first
 typed set, hydradb accepted 52% of the queries. Some of the rest were our
-generator's mistakes, which became rules. Some were hydradb's parse gaps and
-planning gaps, which became fixes. Some were documented deviations, which is
-fine, as long as they are documented. Today it accepts 73% of the three variable
-set, and handles 89% of the valid queries that sit outside its documented
-deviations.
+generator's mistakes, which became rules. Some were hydradb's parse and planning
+gaps, which became fixes. Some were documented deviations, places where hydradb
+deliberately does something different and says so in its docs, which is fine,
+as long as they are documented.
+
+Today hydradb accepts 73% of the three variable set. Leave out the queries that
+hit a documented deviation, and it handles 89% of the rest.
 
 The numbers matter less than the fact that every refusal has a cause attached,
 and the list of causes comes from the standard, not from us.
 
-## Why this matters beyond one engine
+Nothing in here is specific to hydradb. Anything that takes GQL text can be
+tested with it, and it already runs against Neo4j. `gql-proof cover` also
+measures any existing query suite against the same map: we ran an 11,500 query
+suite through it and found 508 roads that our set drives and that suite never
+does. And nothing is very specific to GQL either. SQL/PGQ, the graph query part
+of SQL, shares GQL's pattern language and is the obvious next city.
 
-Nothing in gql-proof is specific to hydradb. Anything that accepts GQL text can
-be tested with it, and it already runs against Neo4j too.
 
-- **For engine developers**, it is a conformance yardstick you can run in CI and
-  a list of exactly what is left, per feature.
-- **For test suite authors**, `gql-proof cover` measures any suite of queries
-  against the same targets. We measured an 11,500 query suite with it: 508
-  productions our set reaches were never touched by it.
-- **For the standard itself**, generating from the text finds places where the
-  text is ambiguous or where the corrigendum changed a rule's meaning. Those
-  readings are written down, one by one.
-- **For other languages**, nothing here is specific to GQL either. Any language
-  with a published grammar and conformance rules could be tested the same way.
-  SQL/PGQ shares GQL's pattern language and is the obvious next candidate.
+## The fine print
 
-And it is complementary to what exists. A TCK checks answers we do not check
-yet, and our queries are the coverage a TCK lacks.
+This is not a proof that hydradb is correct. Testing every possible query would
+be, and every step down from that is a stated **hypothesis**
+([Bernot, Gaudel and Marre](https://doi.org/10.1049/sej.1991.0040)): the ticket
+cap is enough, the witness graphs are representative, the engine's
+answers can be observed as rows and status codes. Each one is marked as proven,
+built in, or assumed, and the assumed ones are written down where you can argue
+with them.
 
-## What we would love help with
+And where the standard can be read more than one way, we picked a reading, and
+wrote that down too.
 
-I'm quite sure exposing this to the public will bring in some valuable scrutiny,
-and that is exactly what it needs.
 
-- **Our readings.** Where the standard can be read more than one way we picked a
-  reading, and each one is written down. If you know the text, tell us where we
-  read it wrong.
-- **The cutoff argument.** That 3 variables are enough is a theorem with
-  assumptions. Poke holes in it.
-- **Engines.** Run it against yours. Every false failure is a rule we have not
-  enforced yet, and every true one is a bug you would rather hear about from us
-  than from a user.
+## Conclusion
+
+We set out to put a denominator under "supports GQL", and along the way we
+needed a 1972 parser tester, a 1967 theorem about tree automata, and a train
+router. I am sure there are holes we have not found yet.
+
+However, I am quite sure that exposing this to the public will bring in some
+extremely valuable scrutiny, and that is exactly what it needs:
+
+- **Our readings.** If you know the text, tell us where we read it wrong.
+- **The cutoff argument.** Poke holes in it.
+- **Your engine.** Run it. Every false failure is a rule we have not painted
+  yet, and every true one is a bug you would rather hear about from us than
+  from a user.
 - **The open parts.** A catalog (named graphs, graph types, procedures), data
-  modification against a real engine, and the remaining syntax rules we do not
-  model yet. Contributions very welcome.
+  modification against a real engine, and the syntax rules we do not model yet.
+  Contributions very welcome.
 
-The code is at [TODO-link](TODO-link).
+The code is at
+[github.com/tushar-hydradb/gql-proof](https://github.com/tushar-hydradb/gql-proof).
 
 Thank you for reading.
 
@@ -524,10 +580,6 @@ Grammar coverage
 
 - Paul Purdom. A sentence generator for testing parsers. BIT 12(3), 1972.
   https://doi.org/10.1007/BF01932308
-- Lixiao Zheng, Duanyi Wu. A sentence generation algorithm for testing grammars.
-  COMPSAC 2009. https://doi.org/10.1109/COMPSAC.2009.193
-- Zhiwu Xu, Lixiao Zheng, Haiming Chen. A toolkit for generating sentences from
-  context-free grammars. SEFM 2010. https://doi.org/10.1109/SEFM.2010.21
 - Ralf Lämmel. Grammar testing. FASE 2001.
   https://doi.org/10.1007/3-540-45314-8_15
 - Nikolas Havrikov, Andreas Zeller. Systematically covering input structure.
@@ -556,10 +608,6 @@ Valid programs and context
 - William Hatch, Pierce Darragh, Sorawee Porncharoenwase, Guy Watson, Eric Eide.
   Generating conforming programs with Xsmith. GPCE 2023.
   https://doi.org/10.1145/3624007.3624056
-- Rahul Gopinath, Hamed Nemati, Andreas Zeller. Input algebras. ICSE 2021.
-  https://doi.org/10.1109/ICSE43902.2021.00070
-- Jörg Harm, Ralf Lämmel. Two-dimensional approximation coverage. Informatica
-  24(3), 2000.
 - Donald E. Knuth. A generalization of Dijkstra's algorithm. Information
   Processing Letters 6(1), 1977. https://doi.org/10.1016/0020-0190(77)90002-3
 - Daniel Delling, Thomas Pajor, Renato F. Werneck. Round-based public transit
@@ -570,8 +618,6 @@ Valid programs and context
   https://doi.org/10.1007/978-3-642-15675-5_26
 - Pierre Wolper. Expressing interesting properties of programs in propositional
   temporal logic. POPL 1986. https://doi.org/10.1145/512644.512661
-- Michael Kaminski, Nissim Francez. Finite-memory automata. Theoretical Computer
-  Science 134(2), 1994. https://doi.org/10.1016/0304-3975(94)90242-9
 - Sébastien Bardin et al. Sound and quasi-complete detection of infeasible test
   requirements. ICST 2015. https://doi.org/10.1109/ICST.2015.7102607
 
