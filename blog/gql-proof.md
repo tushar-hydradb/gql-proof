@@ -69,7 +69,7 @@ line of that report reads:
 
 | construct                     | query                            | engine's answer          |
 | ----------------------------- | -------------------------------- | ------------------------ |
-| an edge pointing left, `<-[e]-` | `MATCH (a)<-[e]-(b) RETURN a, e` | matches the standard ✓  |
+| an edge pointing left, `<-[e]-` | `MATCH (a)<-[e]-(b) RETURN a, e` | matches the standard    |
 
 ---
 
@@ -136,7 +136,7 @@ out of every junction
 In the toy, `term` shows up at three junctions and has three roads out, so one
 trip becomes nine:
 
-| `term` shows up…    | as a number | as a minus | in brackets |
+| `term` shows up...  | as a number | as a minus | in brackets |
 | ------------------- | ----------- | ---------- | ----------- |
 | at the start        | `1`         | `-1`       | `(1)`       |
 | after an operator   | `1 - 2`     | `1 - -2`   | `1 - (2)`   |
@@ -243,7 +243,7 @@ Here is the trip above as a tree:
           MATCH         RETURN
             |              |
            (a)             b
-     buys ticket a    rides on ticket b   ✗ never bought
+     buys ticket a    rides on ticket b   (never bought)
 ```
 
 The purchase and the ride sit in different branches. In a real query there can
@@ -428,7 +428,7 @@ and no legal trip can ever take it. The report says so, and says why:
 
 | road                               | status | why                                                            |
 | ---------------------------------- | ------ | -------------------------------------------------------------- |
-| a sort key containing `EXISTS {…}` | never  | 14.10 Syntax Rule 4: a sort key may not contain a nested query |
+| a sort key containing `EXISTS {...}` | never  | 14.10 Syntax Rule 4: a sort key may not contain a nested query |
 
 Every road ends in one of three states, a shape borrowed from code coverage
 tools ([Bardin et al.](https://doi.org/10.1109/ICST.2015.7102607)): **covered**,
