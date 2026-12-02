@@ -84,7 +84,7 @@ children's states that the rule accepts. the children's states multiply
 - scope with 2 names: 1.7M productions (from 2658), 5 minutes, 2.3 GB, and
   purdom then runs on that grammar
 - scope + types with 2 names: same order; every generated tree valid, sound on
-  the vishal's suite corpus
+  vishal's suite's corpus
 - 3 names: never finished in 4 hours. every fact is per name, so a third name
   multiplies every state set
 

@@ -198,7 +198,7 @@ fn grammar_uses(cfg: &Cfg) -> Uses {
     u
 }
 
-/// The totality claim against real queries: every vishal's suite query the rule accepts at 3
+/// The totality claim against real queries: every query of vishal's rule suite the rule accepts at 3
 /// variables is a valid tree, so what it uses must be in the emitted grammar. Productions
 /// and cdrc pairs are proven to be (research/totality); two-step chains are not, and this
 /// measures how many go missing. `just corpus-suite <worktree>` writes the corpus first.

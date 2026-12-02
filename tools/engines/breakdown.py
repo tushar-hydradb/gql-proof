@@ -1,8 +1,8 @@
 """Sorts an engine's results (jsonl from tools/engines/*: sentence, outcome, status, message)
 into why each sentence was refused: our sentence is invalid, the engine's documented
 deviation, an engine parse gap, a data exception raised as it should, the runner's
-environment, a bug already reported. The rules below are hydradb's messages at an internal revision
-(internal); a new engine or head needs its own.
+environment, a bug already reported. The rules below are hydradb's messages at an internal build
+(2026-10); a new engine or head needs its own.
 
     python3 -I tools/engines/breakdown.py results.jsonl
 """

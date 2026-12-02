@@ -86,7 +86,7 @@ at 0, nothing else grew. the 306 `EXISTS { FINISH }` witnesses became
 patterns. the nested-query witnesses are now `EXISTS { RETURN CURRENT_DATE AS
 x }` and `VALUE { RETURN COUNT(*) AS x }`
 
-## hydradb (internal revision), by `breakdown.py`
+## hydradb (internal build), by `breakdown.py`
 
 ```
                               before (the old set)   after

@@ -367,7 +367,7 @@ are the finding those sentences exist for
 
 ### what hydradb says
 
-`just hydradb-oracle` on the internal revision's worktree, bags compared row for row (floats
+`just hydradb-oracle` on a worktree of the internal build, bags compared row for row (floats
 within a relative tolerance), an expected exception matched by class:
 
 | verdict | records |
@@ -656,7 +656,7 @@ two rows of the 2-variable set, read closely:
   not cypher's `<--`; the 10 are `MATCH ( ) FINISH` shapes. so neo4j is no
   target for the typed set without a gql to cypher rendering, which is out of
   scope; the runner stays for the day one exists
-- **hydradb** (`just hydradb-oracle`, the internal revision's worktree): the first
+- **hydradb** (`just hydradb-oracle`, a worktree of the internal build): the first
   run, before observation queries, had every witness record that ran agree
   (1,054, all `FINISH` completions), 1,015 refused in hydradb's known gaps, 0
   disagreements. with observation queries and chains:

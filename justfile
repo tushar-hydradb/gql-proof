@@ -97,10 +97,10 @@ hydradb-typed worktree slots="2" claim="claims/hydradb.claim":
     (cd {{worktree}} && GQL_PROOF_IN=$out/hydradb-typed-sentences.jsonl GQL_PROOF_OUT=$out/hydradb-typed-results.jsonl cargo test --release -q -p hydradb-cypher-engine --test zz_gql_proof >/dev/null)
     python3 -I tools/engines/report.py target/engines/hydradb-typed-results.jsonl
 
-# Every query vishal's suite's generators build, read with the iso grammar, scoping judged by
+# Every query vishal's rule suite generates, read with the iso grammar, scoping judged by
 # the automaton and the checker. The dump is appended to the worktree's test file for one
 # run and removed again.
-# vishal's suite's generated queries as a corpus for `cover --scope`
+# vishal's rule suite's queries as a corpus for `cover --scope`
 corpus-suite worktree:
     #!/usr/bin/env bash
     set -euo pipefail

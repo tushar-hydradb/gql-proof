@@ -193,7 +193,7 @@ what it says:
 
 ## open
 - not done from the plan: `purdom --rules all` with types and
-  `Verifier::with_types()`, `cover --types` on the vishal's suite corpus, neo4j and
+  `Verifier::with_types()`, `cover --types` on vishal's suite's corpus, neo4j and
   hydradb reruns, widening the followed classes, readme and doc updates
 - the cutoff argument (`research/cutoff-2026-10-21.md`) has no
   distinct-required list for types yet; with equality groups, a group of

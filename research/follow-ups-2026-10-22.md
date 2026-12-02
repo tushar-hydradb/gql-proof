@@ -11,9 +11,8 @@ queued, in the order i would take it. numbers and reasons are in
 - **run the typed set on hydradb**: `just hydradb-typed <worktree>` (the
   recipe generates the set again, about 10 minutes; or point the probe at
   `target/engines/hydradb-typed-sentences.jsonl`, the 2,274 passing
-  sentences, with `GQL_PROOF_IN`). the claim names an internal hydradb revision;
-  a hydradb checkout is the checkout to confirm against
-  it. the crate needs `serde_json = { workspace = true }` under
+  sentences, with `GQL_PROOF_IN`). the claim names an internal hydradb build;
+  confirm against a checkout of it. the crate needs `serde_json = { workspace = true }` under
   `[dev-dependencies]` of `crates/cypher-engine`. then
   `tools/engines/report.py` on the results, beside the purdom short-sentence
   run of 2026-10-21 (`target/engines/hydradb-results.jsonl`): what the

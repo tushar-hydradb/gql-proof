@@ -20,7 +20,7 @@ measure, and the order to close the gaps in. the progress summary for people is
   bounds), plus use after delete (dynamic, 22G11)
 - the engine breakdown: `tools/engines/breakdown.py <results.jsonl>` sorts an
   engine run into ours, engine deviation, engine parse gap, dynamic, environment
-  and reported bugs. its rules match hydradb's messages at an internal revision
+  and reported bugs. its rules match hydradb's messages at an internal build
 - cached sentences: `sentences/` (see its README). run against these, don't
   regenerate unless the generator changed
 - the rules live in: `src/context/scope.rs` (scope, the label and its flags),
@@ -36,7 +36,7 @@ the inventory: 1,025 syntax rules; 426 constraint and type rules, of which 249
 enforced as written, 91 by a stricter reading, 6 checked only, 80 not enforced;
 66 catalog rules open as a group
 
-hydradb (internal revision) on `sentences/typed-2vars-hydradb-claim.jsonl`, from
+hydradb (internal build) on `sentences/typed-2vars-hydradb-claim.jsonl`, from
 `breakdown.py`:
 
 ```

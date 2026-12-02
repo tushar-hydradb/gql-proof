@@ -151,8 +151,8 @@ just hydradb <hydradb-checkout>  # the probe test in a hydradb worktree, report
 
 with the committed claims (seed 1, short sentences, empty graphs):
 - neo4j 2026.09, `EXPLAIN`: 79 of 491 accepted (76 of 559 on the 2024 text; before deviations, short sentences and the order rules: 12 of 2977). most of the rest is meaning, the context provider's job: unbound variables (`DELETE a`), types (`DELETE EXISTS { ( ) }`), `USE` taking a graph name, `CALL a ( )` with no such procedure
-- hydradb (internal revision): 322 of 803 run (316 of 825 on the 2024 text, 6 of 446 before). 145 more fail at run time with a type error (`22G03`, `RETURN SESSION_USER / SESSION_USER`), again meaning. to look at: `CALL ( ) { FINISH }` is refused with `0A000`, `RETURN ٣` (an `<other digit>`) and `RETURN LIST [ ]` with `42001`
-- hydradb (internal revision) with scoping: 272 of 795. invalid references (`42002`) fall from 34 to 9, all of them `$b`, an undeclared parameter (the catalog's job), and `42000` from 30 to 13. fewer run because a bare `RETURN <expr>` now needs an alias, so the shortest sentence for an expression is often `FILTER <expr> FINISH`, and type errors grow from 145 to 225 (`FILTER "" FINISH`): types are the next slice. neo4j not rerun yet
+- hydradb (internal build, 2026-10): 322 of 803 run (316 of 825 on the 2024 text, 6 of 446 before). 145 more fail at run time with a type error (`22G03`, `RETURN SESSION_USER / SESSION_USER`), again meaning. to look at: `CALL ( ) { FINISH }` is refused with `0A000`, `RETURN ٣` (an `<other digit>`) and `RETURN LIST [ ]` with `42001`
+- hydradb (same build) with scoping: 272 of 795. invalid references (`42002`) fall from 34 to 9, all of them `$b`, an undeclared parameter (the catalog's job), and `42000` from 30 to 13. fewer run because a bare `RETURN <expr>` now needs an alias, so the shortest sentence for an expression is often `FILTER <expr> FINISH`, and type errors grow from 145 to 225 (`FILTER "" FINISH`): types are the next slice. neo4j not rerun yet
 
 ## negatives
 

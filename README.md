@@ -12,9 +12,9 @@ it was built for hydradb and runs against neo4j too. anything that takes gql tex
 - of the standard's 426 syntax rules that constrain a query, 278 are kept as written, 94 by a stricter reading, 4 are checked after the fact and 50 are open, each listed in `research/static-semantics-inventory-2026-10-22.md`
 - every query is checked by a second, separately written checker before it goes out, so a generator bug does not turn into a false failure for the engine
 - feature claims: give it the features an engine supports (`claims/hydradb.claim`) and it generates only those. for every feature left out, it generates a query the engine has to reject
-- measures someone else's test suite with the same yardstick (`cover`). vishal's suite's 11,500 queries were measured this way
+- measures someone else's test suite with the same yardstick (`cover`). vishal's ([@vixhal-baraiya](https://github.com/vixhal-baraiya)) rule suite for hydradb, about 11,500 queries, was measured this way
 
-on hydradb (internal revision), hydradb accepts 1,401 of the 2,243 typed queries. take out the queries that are our own mistakes, hydradb's documented deviations and the ones needing parameters, and hydradb handles 1,420 of 1,707 (83%). most of the rest is two hydradb parse gaps, and on our side one rule family about path patterns that we do not enforce yet
+on an internal hydradb build (2026-10), hydradb accepts 1,401 of the 2,243 typed queries. take out the queries that are our own mistakes, hydradb's documented deviations and the ones needing parameters, and hydradb handles 1,420 of 1,707 (83%). most of the rest is two hydradb parse gaps, and on our side one rule family about path patterns that we do not enforce yet
 
 not yet:
 - an engine that runs data modification against the oracle. every typed query, at two variables (3,800) and at three (3,823), gets a graph built from its patterns and its whole result on it computed from the general rules (`gql-proof oracle`, `research/oracle-witness-2026-10-23.md`): a result table, a data exception, or a refusal where the query breaks a syntax rule; what the standard leaves to the implementation is declared per engine or claimed by class. hydradb's gql engine is read only, so its INSERT, SET, REMOVE and DELETE are checked against the rules alone
@@ -66,7 +66,7 @@ everything made from these stays local and gitignored: `papers/` holds the pdfs,
 
 ## setup
 
-needs rust 1.85 or newer, a c compiler (libmarpa builds from source), [just](https://github.com/casey/just), [uv](https://github.com/astral-sh/uv) and python 3. docker for the neo4j runs, a hydradb checkout for the hydradb runs
+needs rust 1.85 or newer, a c compiler (libmarpa builds from source), [just](https://github.com/casey/just), [uv](https://github.com/astral-sh/uv) and python 3. docker for the neo4j runs, a [hydradb](https://github.com/hydra-db/hydradb) checkout for the hydradb runs
 
 ```
 just venv        # python env for the pdf tools
@@ -133,10 +133,10 @@ gql-proof oracle --match-mode-default different-edges --declarations claims/hydr
 just hydradb-oracle <hydradb-checkout>     # each graph loaded, the query run, the whole result compared, then every near miss
 ```
 
-`breakdown.py` sorts every refusal by cause: our invalid query, an engine parse gap, a documented deviation, a data error raised as it should, a bug already reported. its rules match hydradb's messages at an internal revision, a new engine needs its own
+`breakdown.py` sorts every refusal by cause: our invalid query, an engine parse gap, a documented deviation, a data error raised as it should, a bug already reported. its rules match hydradb's messages at that build, a new engine needs its own
 
 ## docs
 
 two kinds, and the first line says which:
-- for people, written to be read: this readme, `approach.md` (the idea in five minutes, with a worked example and a comparison to vishal's suite), `roadmap.md`, `research/progress-2026-10-22.md`, `grammar/README.md`, `blog/gql-proof.md` (a draft blog post: the process step by step, with the paper each step comes from)
+- for people, written to be read: this readme, `approach.md` (the idea in five minutes, with a worked example and a comparison to vishal's rule suite), `roadmap.md`, `research/progress-2026-10-22.md`, `grammar/README.md`, `blog/gql-proof.md` (a draft blog post: the process step by step, with the paper each step comes from)
 - for agents, terse on purpose and marked `> for agents` at the top: `reference.md` (every command, flag, reading and measurement), `algorithm.md` (how generation computes and what it costs), `research/` (dated working notes), `sentences/README.md`

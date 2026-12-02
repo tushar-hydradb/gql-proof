@@ -1,5 +1,5 @@
 
-// Appended by `just corpus-suite` for one run, then removed: every query vishal's suite's
+// Appended by `just corpus-suite` for one run, then removed: every query vishal's rule suite's
 // generators build, as jsonl, for gql-proof's `cover`.
 #[test]
 fn zz_gql_proof_dump() {

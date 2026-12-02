@@ -1,8 +1,8 @@
-# vishal's suite against gql-proof
+# vishal's rule suite against gql-proof
 
 > for agents: dated working notes, terse on purpose. people start at the [readme](../README.md)
 
-vishal's suite (an internal pull request) ("complete generated models for all 266 ledger rules", by [@vixhal-baraiya](https://github.com/vixhal-baraiya), 2026-10-20) adds generated rule tests to hydradb. this compares the two approaches and measures its queries with our coverage
+an internal hydradb pull request ("complete generated models for all 266 ledger rules", by [@vixhal-baraiya](https://github.com/vixhal-baraiya), 2026-10-20) adds generated rule tests to hydradb. this compares the two approaches and measures its queries with our coverage
 
 ## the two approaches
 
@@ -22,11 +22,11 @@ where each is stronger:
 - denominator: vishal's suite has the rules someone put in the ledger, we have every production and feature of the standard
 - meaning: vishal's suite is valid by construction for the shapes its templates write, ours is wide in syntax and mostly invalid in meaning
 - oracle: vishal's suite checks rows, statuses and diagnostics, we have none yet
-- risk: vishal's suite's models are llm-written readings of the spec, already corrected once after review (literal, cast, temporal, session and clock, warnings), 14.8k lines to audit. ours misses meaning, so many rejections are right for the wrong reason
+- risk: its models are llm-written readings of the spec, already corrected once after review (literal, cast, temporal, session and clock, warnings), 14.8k lines to audit. ours misses meaning, so many rejections are right for the wrong reason
 
 ## coverage, measured
 
-`gql-proof cover` parses each sentence with the iso grammar (2024 + cor 1) into a derivation tree, runs the verifier on it, and measures it like our own trees. vishal's suite's queries were dumped with a local-only test in a checkout of the pr, never pushed. ours are `purdom --claim claims/hydradb.claim --cdrc --k 3`
+`gql-proof cover` parses each sentence with the iso grammar (2024 + cor 1) into a derivation tree, runs the verifier on it, and measures it like our own trees. its queries were dumped with a local-only test in a checkout of the pr, never pushed. ours are `purdom --claim claims/hydradb.claim --cdrc --k 3`
 
 | | vishal's suite, default budget | ours | both |
 |---|---:|---:|---:|
@@ -60,13 +60,13 @@ so about 800 queries vishal's suite counts as normative passes are not iso gql. 
 
 ## overlap with our reported gaps
 
-- found by both: a byte string continued across a comment (vishal's suite's K19, ours)
+- found by both: a byte string continued across a comment (its K19, and our own report)
 - only ours: `RETURN ٣`, `8.E8` and `9.D`, `LIST [ ]` and `ARRAY [ ]`, `EXISTS ( MATCH ... )`, `LET VALUE`. lexical and syntactic corners a template never writes
 - only vishal's suite: most of its 31 gap rows are about meaning (wrong rows, diagnostic fields) or syntax rules that should reject (K8, K10, K11, K13, K14, K22), which our roadmap lists as syntax rule negatives
 - `8.M` and `8.E8` are ambiguous in the iso grammar itself: a decimal literal with a suffix, or a property of a number. only typing (20.11) rules the property out
-- vishal's suite's K12 lists the 135 refused simplified path compositions as a gap, while deviations.md L4 calls the refusal deliberate
+- its K12 lists the 135 refused simplified path compositions as a gap, while deviations.md L4 calls the refusal deliberate
 
 ## what we take from it
 
-- vishal's suite's per-rule oracle models are the tier we do not have (rows, multiplicity, diagnostics, clock and session context). once the context provider makes our sentences valid in meaning, they are worth absorbing as the oracle rather than rebuilding
+- its per-rule oracle models are the tier we do not have (rows, multiplicity, diagnostics, clock and session context). once the context provider makes our sentences valid in meaning, they are worth absorbing as the oracle rather than rebuilding
 - its ~9k iso-parseable queries expected to succeed are well typed by construction, so they are a corpus our context provider has to accept: any it refuses is a bug in ours, or in its oracle

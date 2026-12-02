@@ -129,7 +129,7 @@ upper-below-lower (`{ 8 , 0o2 }`), the open half of that rule. the witnesses
 moved from `MATCH <- ?` to shapes like `MATCH ( TRAIL <- * ) <-`: a trailing
 bare edge brings its implicit nodes
 
-## hydradb (internal revision), by `breakdown.py`
+## hydradb (internal build), by `breakdown.py`
 
 ```
                               exists-table set (2,243)   path-minimums set (3,808)

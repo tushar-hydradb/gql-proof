@@ -137,7 +137,7 @@ duration_text) come verbatim from product-baseline:src/types.rs
    and `LET x = true FILTER x RETURN 1 AS y` accepted, `MATCH (x) RETURN x + 1
    AS y`, `FOR x IN [1] RETURN x * 2 AS y`, `LET x = 'a' RETURN x * 2 AS y`
    refused, and a generated trees test
-3. the vishal's suite differential: `cover --types` ported, the automaton never accepting
+3. the differential against vishal's suite: `cover --types` ported, the automaton never accepting
    what the checker refuses (hard gate); "both" should rise above the baseline's
    6,528 now LET classes are followed, "only the checker" fall below 3,069
 4. combinator regression: `Typed<Scope, Unit>` gives scope's exact labels and
@@ -168,6 +168,6 @@ class only at strict sites, value variables opaque again. no 4 variables before
    statements, probes after each group
 5. CLI: `--rule types`, the types check in generate, the 1/2/3 variable gates
 6. `purdom --types`, seeds and `--cdrc --k 3`
-7. `cover --types` on the vishal's suite corpus
+7. `cover --types` on vishal's suite's corpus
 8. widen the value classes (approximate, temporal, then FOR and columns) only
    while the gates hold, each reading in the module doc

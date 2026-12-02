@@ -15,7 +15,7 @@ the closest existing work is the esmeta line for javascript, which tests valid p
 - **a second checker.** every query is checked against iso's grammar again by code written separately from the generator, so the two have to agree
 - **features.** every conformance rule is read out of the standard's pdf and checked against annex a, the feature list and table 10. an engine's claim (`claims/`) restricts generation to its features, and every unclaimed feature gets a query the engine must reject
 - **engines.** runs against neo4j and hydradb, with a breakdown of every refusal by cause
-- **other suites.** any suite's queries parsed with the iso grammar and measured with the same coverage. vishal's suite measured (`research/suite-comparison-2026-10-21.md`)
+- **other suites.** any suite's queries parsed with the iso grammar and measured with the same coverage. vishal's rule suite for hydradb measured (`research/suite-comparison-2026-10-21.md`)
 - **meaning.** every variable bound before it is used and every expression typed, at up to 3 variables, checked again by separate checkers. the first attempt multiplied the grammar out and never finished at three names; the context engine works over the grammar as it is instead (`algorithm.md`)
 - **cost under control.** the typed run at 2 variables went from not finishing to about 10 minutes (`research/pruning-2026-10-22.md`, `research/complexity-2026-10-22.md`), then to 20 seconds, and 3 variables from stalling to 2.5 minutes. the never covered targets at 3 are the ones the 2 variable audit predicted (`research/three-variables-fast-2026-10-25.md`)
 - **the arguments.** why a fixed number of variables is enough: 3 for productions and 4 for production-in-place pairs, measured to 4, and 2 typed variables (`research/cutoff-2026-10-21.md`, `research/types-cutoff-2026-10-22.md`, `research/totality-2026-10-21.md`)
@@ -34,7 +34,7 @@ the closest existing work is the esmeta line for javascript, which tests valid p
 ## open even after all that
 
 - **beyond the bound.** that the bound on variables and chain length is enough stays a hypothesis. a reference evaluator and proofs about hydradb's lowering narrow it, they do not close it
-- **optimized builds.** the engine's optimizer can take different paths for the same query, so a claim about one build is not automatically a claim about another. open, and tracked in our internal notes
+- **optimized builds.** the engine's optimizer can take different paths for the same query, so a claim about one build is not automatically a claim about another. open
 - **rendering.** we always print one space between tokens, uppercase keywords and no comments. varying that inside the proven token boundaries is cheap and not done
 - **readings.** where the standard can be read more than one way we picked a reading, and each one goes in the claim
 - **outside a single query.** transactions, sessions and concurrency need a model checker or a history checker, not a query generator

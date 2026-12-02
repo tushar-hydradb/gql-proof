@@ -94,7 +94,7 @@ the grammar and the laws before it is sent
 must answer `-6`. plus an equivalence check: `-(1 + 2) - 3` and `-3 - (1 + 2)`
 must agree
 
-## against vishal's approach (vishal's suite)
+## against vishal's approach (a rule suite for hydradb)
 
 vishal ([@vixhal-baraiya](https://github.com/vixhal-baraiya)) went the other way round: start from hydradb's own rules
 ledger (266 rules marked for testing), write a generator per rule family that

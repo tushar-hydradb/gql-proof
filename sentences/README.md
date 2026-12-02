@@ -17,8 +17,8 @@ and `tools/inventory/violations.py` read them as they are
   per target from the claim refined grammar for `claims/hydradb.claim`. 2,278
   rows, 2,243 distinct, each with the `target` it covers. made on
   `tushar/prune` at 258437a (2026-10-22), the `.all` variant (4 more list TRIM
-  sentences than the default). on hydradb (internal revision): 1,174 accepted,
-  breakdown in our internal notes
+  sentences than the default). on an internal hydradb build (2026-10): 1,174
+  accepted
 - `typed-2vars-hydradb-claim-exists-table.jsonl`: the same command on
   `tushar/exists-table` (2026-10-22), after 19.4 SR 5, 20.6 SR 3, 8 and 10,
   11.2 SR 2 (an EXISTS, VALUE or nested table body has a binding table type,
@@ -27,7 +27,7 @@ and `tools/inventory/violations.py` read them as they are
   predecessor plus the nested-query EXISTS one, none lost. the 306 `EXISTS {
   FINISH }` witnesses became `EXISTS { <- }` (graph pattern form, implicit
   nodes by 16.7 SR 14), `VALUE { FINISH }` became `VALUE { RETURN COUNT(*) AS
-  x }`. hydradb (internal revision) results in
+  x }`. hydradb (internal build) results in
   `research/static-semantics-exists-table-2026-10-22.md`
 - `typed-2vars-hydradb-claim-last-ten.jsonl`: the same command on
   `tushar/exists-table` (2026-10-23, 32d38c9), after the last four classes
@@ -36,8 +36,8 @@ and `tools/inventory/violations.py` read them as they are
   empty delimited identifiers (21.3 SR 4) as automata, a property of NULL or
   of a record refused by `types.rs`. 3,834 rows, 3,800 distinct, 485 s,
   1.38 GB, the never-covered counts unchanged at 153 and 333; 4 trees flagged
-  by the types checker only (`x + NULL` as a TRIM count). hydradb (internal revision)
-  (internal) results in `research/static-semantics-last-ten-2026-10-23.md`
+  by the types checker only (`x + NULL` as a TRIM count). hydradb (internal build)
+  results in `research/static-semantics-last-ten-2026-10-23.md`
 - `typed-2vars-hydradb-claim-path-minimums.jsonl`: the hydradb command with
   `--match-mode-default different-edges` (hydradb's ID086, now in the recipe)
   on `tushar/exists-table` (2026-10-23), after the path pattern minimums (16.7
@@ -45,7 +45,7 @@ and `tools/inventory/violations.py` read them as they are
   3,843 rows, 3,808 distinct, 559 s, 1.57 GB: more rows because the automata's
   copies are targets of their own (4,545 productions and 6,942 cdrc pairs to
   cover, were 2,990 and 4,943), the never-covered counts unchanged at 153 and
-  333. hydradb (internal revision) results in
+  333. hydradb (internal build) results in
   `research/static-semantics-path-minimums-2026-10-23.md`
 - `typed-2vars-hydradb-claim-vars.jsonl`: the hydradb command (with
   `--match-mode-default different-edges`) on `tushar/oracle` at a88eca2

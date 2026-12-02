@@ -119,7 +119,7 @@ now reports it. no label changes for this one
 `sentences/typed-2vars-hydradb-claim-last-ten.jsonl`: 3,834 rows, 3,800
 distinct; 0 trees fail the syntax rules or the scope checker, 4 only the
 types checker (the four `x + NULL` TRIM counts, the unsettled reading). `violations.py`: only the open 18.9 SR 7/10/29 class, 3
-sentences (`CHAR ( 0b0 )`). hydradb (internal revision)
+sentences (`CHAR ( 0b0 )`). hydradb (internal build)
 by `breakdown.py`:
 
 ```
